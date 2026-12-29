@@ -1,20 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  OUTLINE_WIDTH,
-  SCALABLE_ICON,
-  installedColorway,
-} from "../../scripts/generate-icons.mjs";
+import { SCALABLE_ICON, installedColorway } from "../../scripts/generate-icons.mjs";
 
 /**
- * Source contract for the adaptive SVG (ADR-0017, Amendment 7: a Laser plate,
- * the charcoal mark, and under it a stroke that IS the Laser token — so it
- * cannot be seen on the light plate and is the outline on the dark one). These
- * assertions do not establish iPhone installation selection or live Home
- * Screen appearance updates. The Apple PNG is deliberately declared in the
- * production head, and its stroke is a different, shaded colour for a reason
- * a vector file does not share (icon-alpha.test.ts).
+ * Source contract for the adaptive SVG (ADR-0017, Amendment 8: two solid
+ * renditions, charcoal on Laser in light and Laser on Void in dark, and no
+ * stroke). These assertions do not establish iPhone installation selection or
+ * live Home Screen appearance updates. The Apple PNG is deliberately declared
+ * in the production head.
  *
  * Presentation fill has zero specificity and is overridden by .plate. The
  * attribute supplies a deterministic plate without stylesheet processing.
@@ -60,7 +54,7 @@ const painted = SVG.match(/<(?:rect|path)\b[^>]*>/g) ?? [];
 const paths = painted.filter((el) => el.startsWith("<path"));
 const rect = painted.find((el) => el.startsWith("<rect"));
 
-describe("app-icon.svg — Laser plate, charcoal mark, a Laser stroke, both appearances", () => {
+describe("app-icon.svg — charcoal on Laser in light, Laser on Void in dark", () => {
   it("defaults to the LIGHT appearance: a flat plate in the Laser token", () => {
     expect(style, "there is a stylesheet carrying the swap").not.toBe("");
     expect(defaultRules).toContain(`.plate{fill:${C.plate}}`);
@@ -75,12 +69,17 @@ describe("app-icon.svg — Laser plate, charcoal mark, a Laser stroke, both appe
     expect(rect).toContain('height="1024"');
   });
 
-  it("swaps the plate to Void in dark — and only the plate", () => {
-    expect(darkRules, "one dark override block").not.toBe("");
-    expect(darkRules).toContain(".plate{fill:url(#plate-dark)}");
+  it("swaps the plate to Void and the mark to Laser in dark", () => {
+    expect(darkRules, "one dark override block").toBe(
+      `.plate{fill:url(#plate-dark)}.mark{fill:${C.markDark}}`,
+    );
     expect(stops("plate-dark")).toEqual([C.plateDarkTop, C.plateDarkBottom]);
     expect(C.plateDarkBottom, "the dark plate rests on --void").toBe(token("void"));
-    expect(darkRules, "the mark must not swap").not.toMatch(/mark|glyph|stroke|path/);
+    expect(C.markDark, "the dark mark IS --laser").toBe(token("laser"));
+    expect(
+      luma(C.markDark) - luma(C.plateDarkTop),
+      "a bright mark on the dark plate",
+    ).toBeGreaterThan(150);
     expect(
       SVG,
       "the only appearance branch is the dark OVERRIDE; a light branch means the default flipped",
@@ -95,50 +94,24 @@ describe("app-icon.svg — Laser plate, charcoal mark, a Laser stroke, both appe
   });
 
   /**
-   * Amendment 7: the mark is the master path painted twice — the stroke
-   * first, the flat charcoal fill over it — so only the stroke's outer half
-   * shows. Neither carries a gradient, and neither moves with the appearance.
+   * Amendment 8: the master path once, solid. A stroke in any colour closes the
+   * mark's narrow gaps, which is the artwork the owner ruled out.
    */
-  it("paints the mark as a stroke under a flat charcoal fill — two paths, no ramp", () => {
-    expect(paths, "exactly two paths: the stroke, then the fill").toHaveLength(2);
-    const [stroke, fill] = paths as [string, string];
+  it("paints the master path once, in solid charcoal, with no stroke", () => {
+    const master = readFileSync(
+      join(ROOT, "public", "brand", "vizion-glyph.svg"),
+      "utf8",
+    );
     const d = (el: string) => el.match(/\sd="([^"]+)"/)?.[1];
-    expect(d(stroke), "both paths are the same geometry").toBe(d(fill));
-    expect(stroke).toContain('fill="none"');
-    expect(stroke).toContain(`stroke-width="${OUTLINE_WIDTH}"`);
-    expect(stroke, "round joins: a mitre would spike past the chevron's tips").toContain(
-      'stroke-linejoin="round"',
-    );
-    expect(stroke).toContain('stroke-linecap="round"');
-    expect(fill).toContain(`fill="${C.mark}"`);
+    expect(paths, "exactly one path").toHaveLength(1);
+    const [mark] = paths as [string];
+    expect(d(mark)).toBe(d(master.match(/<path\b[^>]*>/)![0]));
+    expect(mark).toContain('class="mark"');
+    expect(mark, "charcoal without a stylesheet too").toContain(`fill="${C.mark}"`);
+    expect(mark).toContain('fill-rule="evenodd"');
+    expect(defaultRules).toContain(`.mark{fill:${C.mark}}`);
     expect(C.mark, "the mark IS the dark theme's --onyx").toBe(token("onyx"));
-    expect(fill).toContain('fill-rule="evenodd"');
-    expect(fill, "the fill carries no stroke of its own").not.toContain("stroke");
-    expect(SVG, "no mark gradient").not.toContain('id="mark"');
-  });
-
-  /**
-   * The owner's model, literally (2026-11-28): the stroke is "the same colour
-   * as Laser so it isn't visible and blends into the background" in Light, and
-   * is the outline once the plate goes dark. A vector consumer evaluates the
-   * stylesheet, so here the stroke can be the plate's own colour exactly.
-   */
-  it("strokes the mark in the Laser token — the light plate's own colour", () => {
-    const [stroke] = paths as [string, string];
-    expect(stroke).toContain(`stroke="${C.stroke}"`);
-    expect(C.stroke, "the stroke IS --laser").toBe(token("laser"));
-    expect(C.stroke, "…which is the light plate: invisible there").toBe(C.plate);
-    expect(C.stroke, "…and not the dark plate: the outline there").not.toBe(
-      C.plateDarkBottom,
-    );
-    expect(
-      luma(C.stroke) - luma(C.plateDarkTop),
-      "a bright outline on the dark plate",
-    ).toBeGreaterThan(150);
-    expect(
-      SVG,
-      "the shaded stroke belongs to the PNG tiles only — never in the vector file",
-    ).not.toContain(C.tileStroke);
+    expect(SVG).not.toContain("stroke");
   });
 
   it("fills the mark with a colour distinct from the light plate", () => {

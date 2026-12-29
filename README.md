@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./public/icons/icon-192.png" alt="VIZION" width="96" height="96" />
+<img src="./public/icons/app-icon.svg" alt="VIZION" width="96" height="96" />
 
 # VIZION
 
@@ -127,48 +127,23 @@ derivative.
 
 The colorways are:
 
-- **Installed** (flat Laser plate · charcoal `--onyx` mark · a stroke painted
-  under the mark) — **every plated surface a launcher installs**: the
-  Add-to-Home-Screen tile (`apple-touch-icon.png`), the maskable tiles and the
-  scalable `app-icon.svg`'s light branch. On the PNG tiles the stroke is Laser
-  shaded 0.25 toward Void (`#99C221` from today's tokens); in the SVG it is the
-  Laser token itself.
-- **Outlined, no plate** (charcoal mark · full Laser stroke) — the transparent
-  `any` matrix only, because a launcher paints its own ground behind it: the
-  charcoal fill carries the mark on a light ground, the Laser stroke on a dark
-  one.
-- **Light** (Laser plate + Void ink, flat) — the house colorway for the raster
-  favicons plus `favicon.ico`, and the square `og:image` share tile.
-- **Dark** (Void plate + Laser glyph, flat) — the iOS splash screens (matching
-  the manifest's `background_color`).
+- **Light** (flat Laser plate · solid charcoal `--onyx` mark) — the
+  Add-to-Home-Screen tile (`apple-touch-icon.png`), the maskable tiles, the
+  favicons plus `favicon.ico`, `app-icon.svg`'s light branch, and the native
+  iPhone icon in Light.
+- **Dark** (solid Laser mark on a dark ground) — `app-icon.svg`'s dark branch,
+  the iOS splash screens, the native iPhone icon in Dark, and the transparent
+  `any` matrix, which has no ground of its own.
 
-**The installed tile is a Laser plate under a charcoal mark, with a stroke
-meant to be invisible in Light and to become the outline in Dark**
-([ADR-0017, Amendment 7](./docs/decisions/0017-outlined-home-screen-icon.md),
-2026-11-28 — an owner direction, superseding the inverted accent-ink tile of
-Amendments 5–6). **This tile has no device pass.** What earlier passes
-established still stands: iOS reads `apple-touch-icon` from the head, does
-**not** evaluate `media` on icons and **freezes** the tile at capture (device
-passes 2026-08-12 and -13), and it derives the dark appearance from that PNG by
-segmenting a foreground from the flat plate and keeping only the pixels whose
-colour is distinct from the plate, on its own near-black plate (owner
-screenshots 2026-08-11 and 2026-09-05).
+The square `og:image` share tile is Void ink on Laser.
 
-That mechanism is why the PNG tiles' stroke is **not** literally Laser. A PNG
-is flat pixels: a stroke identical to the plate does not exist in the file, so
-nothing downstream can keep it. The literal tile — flat Laser plate, flat dark
-mark — is the #105-era tile the owner already photographed (ADR-0017,
-Amendment 3): in Dark the plate was swapped for `#101113` and the dark mark was
-kept and invisible. The shade gives the ring pixels of its own. 0.25 toward
-Void is the low end of the 0.25–0.35 range the 2026-09-05 screenshots showed
-iOS keeping, so it is the least visible ring in Light for which any evidence of
-survival exists; that evidence was a large fill inside a Void outline, not a
-ring ~30 glyph units wide lying against the plate, so whether iOS keeps this
-one is an expectation, not a measurement. The cost in Light is a faint
-darker-green halo (1.7:1 against the plate) rather than nothing. The shade is
-one exported constant, `TILE_STROKE_SHADE` in `scripts/generate-icons.mjs`, to
-retune after a device pass — never a second link, a `media` query or a matcher.
-`docs/runbooks/icon-install-repair.md` is the icon contract.
+**No icon carries a stroke, outline or halo**
+([ADR-0017, Amendment 8](./docs/decisions/0017-outlined-home-screen-icon.md),
+2026-12-29, owner direction). The cost is on the website's Home Screen shortcut:
+it has one PNG, and in Dark iOS swaps the plate and keeps the charcoal mark, so
+the mark is faint. That was measured in the iOS 27.0 simulator, for the PNG and
+for the adaptive SVG. The native iPhone app has a separate Dark icon and is not
+affected. `docs/runbooks/icon-install-repair.md` is the icon contract.
 
 The **arrangement** ADR-0015 settled is unchanged: `metadata.icons.apple` holds
 one unconditional link, at `/icons/apple-touch-icon.png`. **Do not add a second
@@ -179,13 +154,9 @@ Screen route (#111). Every one bet that iOS would re-resolve or select
 something; it does not.
 
 `/icons/app-icon.svg` is the installed tile as vector in **both** appearances:
-the plate follows `prefers-color-scheme` (flat Laser in light, a Void gradient
-in dark) while the mark stays the charcoal mark with a Laser stroke. Because a
-vector consumer evaluates the stylesheet, the owner's model holds literally
-here: on the light plate the stroke is the plate's own colour and cannot be
-seen, and on the dark plate the same stroke is the outline. It serves SVG-aware
-icon consumers; it does not reach the iPhone Home Screen while the explicit
-Apple link exists, and the PNG tile is not a fallback to it
+charcoal on flat Laser in light, Laser on a Void gradient in dark. It serves
+SVG-aware icon consumers; it does not reach the iPhone Home Screen while the
+explicit Apple link exists, and the PNG tile is not a fallback to it
 ([runbook](./docs/runbooks/icon-install-repair.md)).
 
 See [the iOS runbook](./docs/runbooks/ios-verification.md) for the measured

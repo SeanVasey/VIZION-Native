@@ -85,7 +85,7 @@ export async function buildIconDiagnostic({ outDir, baseSha }) {
     svgSha256: digest(svgBytes),
     applePngSha256: digest(png),
     productionSourceDecision:
-      "Keep the explicit outlined Apple PNG; SVG selection remains a device question",
+      "Keep the explicit Apple PNG; SVG selection remains a device question",
     acceptance: "iOS Home Screen acceptance pending",
     files: {},
   };
@@ -142,7 +142,7 @@ export async function buildIconDiagnostic({ outDir, baseSha }) {
       type: "image/png",
       sizes: "180x180",
       explanation:
-        "Explicit Apple PNG, unchanged outlined artwork. The manifest offers the same PNG. Observe the system's treatment; this does not test live SVG.",
+        "Explicit Apple PNG, unchanged artwork. The manifest offers the same PNG. Observe the system's treatment; this does not test live SVG.",
     },
     {
       key: "b",
@@ -237,7 +237,7 @@ export async function buildIconDiagnostic({ outDir, baseSha }) {
     page(
       "VIZION icon installation diagnostic",
       "",
-      `<p>Use a separate, unused HTTPS origin. This bundle has no production head, root touch icon, app authentication code or service worker. It does not change or remove production data.</p>${cases.map((c) => `<section><h2><a href="/${c.key}/">${c.title}</a></h2><p>${escapeHtml(c.explanation)}</p></section>`).join("")}<section><h2>Authored adaptive SVG preview</h2><img src="${preview}" alt="Unmodified canonical outlined icon"><p>Browser rendering, not an installed iPhone icon. The preview follows this browser's resolved scheme.</p></section><p>For each test: install in Light, observe Light then Dark; remove only the diagnostic installation, install in Dark, observe Dark then Light. Test Auto separately. Record Clear and Tinted separately. Do not remove the production app or clear Safari data.</p>`,
+      `<p>Use a separate, unused HTTPS origin. This bundle has no production head, root touch icon, app authentication code or service worker. It does not change or remove production data.</p>${cases.map((c) => `<section><h2><a href="/${c.key}/">${c.title}</a></h2><p>${escapeHtml(c.explanation)}</p></section>`).join("")}<section><h2>Authored adaptive SVG preview</h2><img src="${preview}" alt="Unmodified canonical icon"><p>Browser rendering, not an installed iPhone icon. The preview follows this browser's resolved scheme.</p></section><p>For each test: install in Light, observe Light then Dark; remove only the diagnostic installation, install in Dark, observe Dark then Light. Test Auto separately. Record Clear and Tinted separately. Do not remove the production app or clear Safari data.</p>`,
     ),
   );
   await put(

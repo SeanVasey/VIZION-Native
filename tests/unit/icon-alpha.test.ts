@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { TILE_STROKE_SHADE, installedColorway } from "../../scripts/generate-icons.mjs";
+import { installedColorway } from "../../scripts/generate-icons.mjs";
 
 /**
  * Icon alpha contract (guardrail §6 / INV-09, audit INV-009): the `any`
@@ -90,107 +90,74 @@ describe("icon alpha contract (transparent any-matrix, opaque masked set)", () =
 });
 
 /**
- * The INSTALLED colorway (ADR-0017, Amendment 7) — what every installed tile
- * carries: a flat Laser plate, the mark filled in charcoal (the dark theme's
- * --onyx), and a stroke painted under that fill.
- *
- * The owner's model is a stroke in the plate's own colour — invisible in
- * Light, an outline once iOS has swapped the plate for its dark one. A flat
- * PNG cannot carry that: a stroke identical to the plate is not in the file
- * at all, and iOS, which segments the foreground from the flat plate by
- * colour, would have nothing to keep (that tile's Dark result is recorded in
- * Amendment 3: plate swapped, dark mark kept and invisible). So the opaque
- * tiles shade the stroke TILE_STROKE_SHADE from Laser toward Void, and what
- * these tests pin is exactly that: the stroke exists as pixels DISTINCT from
- * the plate, in the derived colour. Whether iOS keeps those pixels is a
- * device question no test here answers.
- *
- * Stated as the generator's own derived colours (`installedColorway()`), the
- * tokens and luma relationships, never as restated hexes: the hexes live in
- * tokens.css and this file must not hold a second opinion about the brand
- * green (the failure tasks/lessons.md records).
- *
- * The transparent `any` matrix has no plate to hide a stroke against, so it
- * carries the literal one: the full Laser token around the charcoal fill.
+ * The two renditions (ADR-0017, Amendment 8) and nothing else: solid charcoal
+ * on flat Laser for every plated file, solid Laser on nothing for the
+ * transparent `any` matrix. Checked over every pixel, so a stroke, halo or
+ * gradient of any colour fails.
  */
-describe("the installed colorway — Laser plate, charcoal mark, a stroke under it", () => {
-  const tiles = ["apple-touch-icon.png", "maskable-192.png", "maskable-512.png"];
+describe("the two solid renditions, with no outline on any web icon", () => {
   const C = installedColorway();
 
-  it("derives every colour from tokens.css — and the tile stroke by the one constant", () => {
-    expect(C.plate, "the plate IS --laser").toBe(token("laser"));
-    expect(C.mark, "the mark IS the dark theme's --onyx").toBe(token("onyx"));
-    expect(C.stroke, "the literal stroke IS the plate's colour").toBe(C.plate);
-    // Recomputed here from the tokens, not read back from the generator.
-    const [laser, toward] = [channels(token("laser")), channels(token("void"))];
-    const shaded = laser.map((v, i) =>
-      Math.round(v + (toward[i]! - v) * TILE_STROKE_SHADE),
-    );
-    expect(channels(C.tileStroke), "tileStroke = mix(Laser, Void, shade)").toEqual(
-      shaded,
-    );
-    expect(
-      TILE_STROKE_SHADE,
-      "0 would be a stroke that is not in the PNG",
-    ).toBeGreaterThan(0);
-    expect(TILE_STROKE_SHADE).toBeLessThan(1);
-    expect(
-      gap(channels(C.tileStroke), channels(C.plate)),
-      "the tile stroke must be a colour of its own, not a rounding of the plate",
-    ).toBeGreaterThan(12);
+  it("derives every colour from tokens.css", () => {
+    expect(C.plate).toBe(token("laser"));
+    expect(C.mark).toBe(token("onyx"));
+    expect(C.markDark).toBe(token("laser"));
   });
 
-  for (const file of tiles) {
-    describe(file, () => {
-      it("has the Laser plate — bright, green-led, flat", async () => {
-        const { plate, plateFoot } = await sampleTile(join(ICONS, file));
-        expectNear(plate, C.plate, 3, "plate");
-        expectGreenLed(plate, "plate");
-        // Flat, not a ramp. iOS separates a web clip into plate and mark and
-        // swaps the plate for its own dark one; a gradient plate came back
-        // tinted, the flat one comes back neutral (ADR-0017, Amendment 3).
-        for (const ch of ["r", "g", "b"] as const) {
-          expect(
-            Math.abs(plate[ch] - plateFoot[ch]),
-            `plate ${ch}: the top-left and bottom-left corners must agree`,
-          ).toBeLessThanOrEqual(2);
+  for (const file of [
+    "apple-touch-icon.png",
+    "maskable-192.png",
+    "maskable-512.png",
+    "favicon-16.png",
+    "favicon-32.png",
+    "favicon-48.png",
+  ]) {
+    it(`${file} is charcoal on Laser and only a blend of the two between`, async () => {
+      const { data, info } = await raw(join(ICONS, file));
+      const plate = channels(C.plate);
+      const mark = channels(C.mark);
+      const area = info.width * info.height;
+      let plated = 0;
+      let marked = 0;
+      let strays = 0;
+      let ring = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const px = [data[i]!, data[i + 1]!, data[i + 2]!];
+        if (gap(px, plate) <= 3) plated++;
+        else if (gap(px, mark) <= 3) marked++;
+        else {
+          // How far along the plate → mark line the pixel sits, read from green.
+          // The resampler overshoots by a few levels beside an edge.
+          const t = (px[1]! - plate[1]!) / (mark[1]! - plate[1]!);
+          const blend = plate.map((v, k) => v + (mark[k]! - v) * t);
+          if (gap(px, blend) > 6) strays++;
+          // The retired ring: 0.25 toward Void, 3.5-6.4 % of a tile.
+          if (gap(px, [0x99, 0xc2, 0x21]) <= 3) ring++;
         }
-      });
-
-      it("fills the mark with the charcoal token — far darker than the plate", async () => {
-        const { mark, plate } = await sampleTile(join(ICONS, file));
-        expectNear(mark, C.mark, 4, "mark fill");
-        expect(mark.luma, "a dark mark on a bright plate").toBeLessThan(plate.luma - 100);
-      });
-
-      it("carries the shaded stroke as real pixels, distinct from the plate", async () => {
-        const { stroke, plate, mark } = await sampleTile(join(ICONS, file));
-        // `stroke` is the first solid colour the centre row reaches after the
-        // plate. With no stroke in the file that would be the charcoal fill.
-        expectNear(stroke, C.tileStroke, 3, "tile stroke");
-        expect(
-          gap([stroke.r, stroke.g, stroke.b], [plate.r, plate.g, plate.b]),
-          "the stroke must not merge with the plate — a PNG has no hidden stroke",
-        ).toBeGreaterThan(12);
-        expect(stroke.luma, "shaded toward Void: below the plate…").toBeLessThan(
-          plate.luma,
-        );
-        expect(stroke.luma, "…and still far above the mark").toBeGreaterThan(
-          mark.luma + 60,
-        );
-      });
+      }
+      expect(strays, "a colour that is neither the plate, the mark nor a blend").toBe(0);
+      expect(ring / area, "the retired outline").toBeLessThan(0.01);
+      expect(plated / area).toBeGreaterThan(0.4);
+      // At 16 px the mark has no pixel free of anti-aliasing.
+      if (info.width > 16) expect(marked, "a solid mark").toBeGreaterThan(area * 0.03);
     });
   }
 
-  it("icon-512.png (the any matrix) is the charcoal mark inside a full Laser stroke", async () => {
-    const { mark, stroke } = await sampleTile(join(ICONS, "icon-512.png"));
-    expectNear(mark, C.mark, 4, "any-matrix mark fill");
-    // First solid colour on the row after the transparent ground: the stroke,
-    // outside the fill, in the plate's own colour — the literal Laser.
-    expectNear(stroke, C.stroke, 3, "any-matrix stroke");
-    expectGreenLed(stroke, "any-matrix stroke");
-    expect(stroke.alpha, "the stroke is opaque, not a soft glow").toBe(255);
-  });
+  for (const size of [48, 192, 512, 1024]) {
+    it(`icon-${size}.png is solid Laser with nothing behind it`, async () => {
+      const { data } = await raw(join(ICONS, `icon-${size}.png`));
+      const laser = channels(C.markDark);
+      let solid = 0;
+      let strays = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] !== 255) continue;
+        solid++;
+        if (gap([data[i]!, data[i + 1]!, data[i + 2]!], laser) > 3) strays++;
+      }
+      expect(strays).toBe(0);
+      expect(solid).toBeGreaterThan(size * size * 0.05);
+    });
+  }
 });
 
 it("keeps the iPhone mark solid Laser on transparent Dark, charcoal on Laser in Light", async () => {
@@ -224,15 +191,6 @@ it("keeps the iPhone mark solid Laser on transparent Dark, charcoal on Laser in 
   expect(clear).toBeGreaterThan(900_000);
 });
 
-type Sample = {
-  rgb: string;
-  luma: number;
-  alpha: number;
-  r: number;
-  g: number;
-  b: number;
-};
-
 /** A token's hex as tokens.css declares it first — the dark-block value. */
 function token(name: string) {
   const css = readFileSync(join(ROOT, "src", "styles", "tokens.css"), "utf8");
@@ -249,78 +207,4 @@ function channels(hex: string) {
 /** Largest per-channel difference between two RGB triples. */
 function gap(a: number[], b: number[]) {
   return Math.max(...[0, 1, 2].map((i) => Math.abs(a[i]! - b[i]!)));
-}
-
-/** Green-led: G leads, R trails it, B is far behind — the shape of the Laser
- *  token, and of nothing on the Void one. */
-function expectGreenLed({ r, g, b }: Sample, what: string) {
-  expect(g, `${what}: green must lead`).toBeGreaterThan(r);
-  expect(r, `${what}: red must lead blue (a lime, not a teal)`).toBeGreaterThan(b);
-  expect(g, `${what}: green must be strong`).toBeGreaterThan(200);
-}
-
-/** Every channel within `tol` of the generator's own derived colour. */
-function expectNear(sample: Sample, hex: string, tol: number, what: string) {
-  const want = channels(hex);
-  (["r", "g", "b"] as const).forEach((ch, i) => {
-    expect(
-      Math.abs(sample[ch] - want[i]!),
-      `${what} ${ch}: within ${tol} of the derived ${hex}`,
-    ).toBeLessThanOrEqual(tol);
-  });
-}
-
-/**
- * Four samples of any tile: the plate at (2, 2) and again at (2, h - 3), the
- * mark's fill at the centre, and the STROKE — the first solid colour the row
- * through the centre reaches after its ground.
- *
- * Both corners are plate on any full-bleed tile — these are flattened, so
- * every pixel outside the mark is the plate. The plate is FLAT (ADR-0017,
- * Amendment 3), so the two corners must agree; the assertions above read the
- * plate's channel order and its flatness, never a hex. The CENTRE is inside
- * the mark's vertical bar at both glyph fractions this pipeline renders: frac
- * 0.74 puts the bar at 45.8–54.2 % of the width, frac 0.58 at 46.7–53.3 %, and
- * the bar spans the vertical centre in both.
- *
- * The centre row, read from the left edge, crosses: ground (the plate, or
- * clear pixels on an `any` icon), the stroke on the outside of the chevron's
- * left arm, then the arm's fill. "Solid" is two neighbouring opaque pixels
- * that agree — which an anti-aliased edge between two colours never is, so a
- * tile with no stroke yields the fill here, not a blend that happens to
- * resemble one. The ring is ≥ 3.8 px wide on this row at the smallest tile.
- */
-async function sampleTile(file: string) {
-  const { data, info } = await raw(file);
-  const at = (x: number, y: number): Sample => {
-    const i = (y * info.width + x) * 4;
-    const [r, g, b, alpha] = [data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!];
-    return {
-      rgb: `${r},${g},${b}`,
-      luma: 0.2126 * r + 0.7152 * g + 0.0722 * b,
-      alpha,
-      r,
-      g,
-      b,
-    };
-  };
-  const triple = (s: Sample) => [s.r, s.g, s.b];
-  const cy = info.height >> 1;
-  const ground = at(0, cy);
-  let stroke: Sample | null = null;
-  for (let x = 1; x < info.width - 1 && !stroke; x++) {
-    const s = at(x, cy);
-    const next = at(x + 1, cy);
-    if (s.alpha !== 255 || next.alpha !== 255) continue;
-    // Still the ground (an opaque plate; a clear ground never gets this far).
-    if (ground.alpha === 255 && gap(triple(s), triple(ground)) <= 3) continue;
-    if (gap(triple(s), triple(next)) <= 2) stroke = s;
-  }
-  if (!stroke) throw new Error(`${file}: no solid colour on the centre row`);
-  return {
-    plate: at(2, 2),
-    plateFoot: at(2, info.height - 3),
-    mark: at(info.width >> 1, cy),
-    stroke,
-  };
 }

@@ -1,7 +1,7 @@
 # 17. The installed icon is outlined, so no treatment of its plate can hide it
 
 Date: 2026-09-04
-Status: accepted; the original outlined artwork was confirmed on device 2026-09-04, the tile that ships now (Amendment 7, 2026-11-28) has no device pass (supersedes the artwork half of [ADR-0015](./0015-pinned-home-screen-tile.md); its arrangement half stands; Amendment 1 records the measurement and a withdrawn change; Amendment 2 restores the scalable icon's dark appearance; Amendment 3 flattens the plate; Amendments 5–6 inverted the tile and are superseded by Amendment 7 — Laser plate, charcoal mark, a stroke under it)
+Status: accepted; the outline is retired by Amendment 8 (2026-12-29): two solid renditions and no stroke on any icon. The one-link arrangement from [ADR-0015](./0015-pinned-home-screen-tile.md) stands. Amendments 1–7 are history.
 
 ## Current scope correction: September 4 repair
 
@@ -315,3 +315,22 @@ with a visibly kept green ring outlining the mark; the fail is a dark plate on
 which the mark is lost, or a tile merely dimmed. Record which. If the ring is
 not kept, or the Light halo is judged too visible, retune `TILE_STROKE_SHADE`
 and regenerate — do not add a link, a `media` query or a matcher.
+
+## Amendment 8 (2026-12-29) — two solid renditions, no outline anywhere
+
+**Owner reference.** Shown the native Light and Dark icons beside the outlined
+Apple tile and the outlined `any` icon, the owner circled the first two: they
+"should be the only ones for every icon that displays these".
+
+**Decision.** This supersedes Amendment 7's artwork. `outlinedMark`,
+`OUTLINE_WIDTH` and `TILE_STROKE_SHADE` leave the generator.
+
+- **Light**, charcoal on flat Laser: the Apple tile, maskable tiles, favicons,
+  `favicon.ico`, and `app-icon.svg`'s light branch. The favicons were Void ink.
+- **Dark**, solid Laser on a dark ground: `app-icon.svg`'s dark branch and the
+  transparent `any` matrix (guardrail §6 keeps that set transparent).
+
+**What it costs.** A web clip's Dark tile keeps the charcoal mark on a dark
+plate, close to invisible, as Amendment 3 recorded. Reproduced in the iOS 27.0
+simulator for the PNG and for the adaptive SVG alone. The `any` mark is 1.3:1 on
+a white launcher. The native app has a real Dark asset and pays neither.

@@ -7,12 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
-import {
-  ANY_SIZES,
-  OUTLINE_WIDTH,
-  TILE_STROKE_SHADE,
-  installedColorway,
-} from "./generate-icons.mjs";
+import { ANY_SIZES, installedColorway } from "./generate-icons.mjs";
 import { buildIconDiagnostic, serveIconDiagnostic } from "./icon-diagnostic.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,42 +54,25 @@ export async function verifyIconRepair() {
   const rect = svg.match(/<rect\b[^>]*>/)?.[0];
   const stripped = svg.replace(/<style>.*?<\/style>/gs, "");
   const foreground = stripped.replace(/<rect\b[^>]*\/>/g, "");
-  // The plate and the vector stroke are the SAME colour by design, so a bare
-  // string replace of that hex could land on the wrong element. Every plate
-  // edit below goes through the <rect> tag; every stroke edit through the
-  // `stroke=` attribute, which only the stroke path carries.
+  // The light plate and the dark mark are the same colour, so every plate edit
+  // goes through the <rect> tag rather than a bare string replace of that hex.
   const withPlate = (text, fill) => {
     assert(rect && text.includes(rect), "The plate <rect> is missing");
     const swapped = rect.replace(` fill="${c.plate}"`, fill ? ` fill="${fill}"` : "");
     assert.notEqual(swapped, rect, "The plate <rect> lost its presentation fill");
     return text.replace(rect, swapped);
   };
-  // The opaque PNG tiles are this same drawing with ONE difference: the stroke
-  // is shaded away from the plate (TILE_STROKE_SHADE), because a bitmap cannot
-  // carry a stroke in the plate's own colour.
-  const asTile = (text) => {
-    const swapped = text.replace(`stroke="${c.stroke}"`, `stroke="${c.tileStroke}"`);
-    assert.notEqual(swapped, text, "The stroke path is missing");
-    return swapped;
-  };
   await check(
-    "canonical geometry and positioning: the master path twice, stroke under fill",
+    "canonical geometry and positioning: the master path once, with no stroke",
     async () => {
       assert(d, "Master glyph path is missing");
-      // Amendment 7: the mark is the master path painted twice — a stroke
-      // first, the flat charcoal fill over it. No gradient on either.
-      assert.equal(paths.length, 2);
-      const [strokePath, fillPath] = paths;
-      for (const p of paths) assert.equal(p.match(/\sd="([^"]+)"/)?.[1], d);
-      assert(strokePath.includes('fill="none"'));
-      assert(strokePath.includes(`stroke="${c.stroke}"`));
-      assert(strokePath.includes(`stroke-width="${OUTLINE_WIDTH}"`));
-      assert(strokePath.includes('stroke-linejoin="round"'));
-      assert(strokePath.includes('stroke-linecap="round"'));
-      assert(fillPath.includes(`fill="${c.mark}"`));
-      assert.match(fillPath, /fill-rule="evenodd"/);
-      assert(!fillPath.includes("stroke"));
-      assert(!svg.includes('<linearGradient id="mark"'));
+      assert.equal(paths.length, 1);
+      const [mark] = paths;
+      assert.equal(mark.match(/\sd="([^"]+)"/)?.[1], d);
+      assert(mark.includes('class="mark"'));
+      assert(mark.includes(`fill="${c.mark}"`));
+      assert.match(mark, /fill-rule="evenodd"/);
+      assert(!svg.includes("stroke"));
       assert(svg.includes('transform="translate(133.12,165.69) scale(0.74000)"'));
       assert(!/<(?:clipPath|filter)\b|\srx=|<image\b/.test(svg));
       assert(svg.includes('viewBox="0 0 1024 1024"'));
@@ -104,20 +82,20 @@ export async function verifyIconRepair() {
     "token-derived presentation fallback with an overridable CSS class",
     async () => {
       // The PLATE is the Laser token; the MARK is the dark theme's --onyx
-      // (tokens.css's first match) and must differ from the plate; the vector
-      // STROKE is the plate's own colour — the owner's literal model, which
-      // only a stylesheet-evaluating consumer can honour.
+      // (tokens.css's first match) and turns Laser on the dark plate.
       assert.equal(c.plate, tokenHex(tokens, "laser"));
       assert.equal(c.mark, tokenHex(tokens, "onyx"));
       assert.notEqual(c.plate, c.mark);
-      assert.equal(c.stroke, c.plate);
+      assert.equal(c.markDark, tokenHex(tokens, "laser"));
       assert.equal(c.plateDarkBottom, tokenHex(tokens, "void"));
       assert(rect?.includes(`fill="${c.plate}"`));
       assert(rect?.includes('class="plate"'));
       assert(!/\sstyle=/.test(rect));
       assert(svg.includes(`.plate{fill:${c.plate}}`));
       assert(
-        svg.includes("@media (prefers-color-scheme:dark){.plate{fill:url(#plate-dark)}}"),
+        svg.includes(
+          `@media (prefers-color-scheme:dark){.plate{fill:url(#plate-dark)}.mark{fill:${c.markDark}}}`,
+        ),
       );
     },
   );
@@ -140,70 +118,27 @@ export async function verifyIconRepair() {
       }
     },
   );
-  await check(
-    "Apple PNG pixels equal the authored light fallback with the tile stroke",
-    async () => {
-      const apple = await raw(await read("public/icons/apple-touch-icon.png"));
-      assert.equal(apple.info.width, 180);
-      assert.equal(apple.info.height, 180);
-      const expected = await raw(Buffer.from(asTile(stripped)), 180);
-      assert.deepEqual(apple.data, expected.data);
-      for (let i = 3; i < apple.data.length; i += 4) assert.equal(apple.data[i], 255);
-    },
-  );
-  await check(
-    "the PNG tile's stroke is real pixels, distinct from the plate",
-    async () => {
-      // The shade is a mix of two tokens by the exported constant — recomputed
-      // here from tokens.css, not read back from the generator.
-      const laser = rgba(tokenHex(tokens, "laser"));
-      const toward = rgba(tokenHex(tokens, "void"));
-      const want = laser.map((v, k) =>
-        k === 3 ? 255 : Math.round(v + (toward[k] - v) * TILE_STROKE_SHADE),
-      );
-      const tileStroke = rgba(c.tileStroke);
-      assert.deepEqual(tileStroke, want);
-      assert(TILE_STROKE_SHADE > 0 && TILE_STROKE_SHADE < 1);
-      assert.notEqual(c.tileStroke, c.mark);
-      // Count the solid stroke pixels in each shipped tile. The control is the
-      // vector drawing, whose stroke is the plate's own colour: rendered at the
-      // same size it holds NO pixel of the shade (measured: zero at 180, 192
-      // and 512), so the count is the ring and not anti-aliasing between the
-      // plate and the mark. The ring measures 3.5–6.4 % of a tile's area.
-      const near = (image, target) => {
-        let n = 0;
-        for (let i = 0; i < image.data.length; i += 4) {
-          if (channelGap(image.data.subarray(i, i + 4), target) <= 3) n++;
-        }
-        return n;
-      };
-      assert(channelGap(tileStroke, plate) > 12, "The shade merges with the plate");
-      for (const [file, size] of [
-        ["apple-touch-icon.png", 180],
-        ["maskable-192.png", 192],
-        ["maskable-512.png", 512],
-      ]) {
-        const shipped = await raw(await read(`public/icons/${file}`));
-        const ring = near(shipped, tileStroke);
-        assert(ring > size * size * 0.02, `${file}: only ${ring} stroke pixels`);
-        assert.equal(near(await raw(Buffer.from(stripped), size), tileStroke), 0);
+  await check("Apple PNG pixels equal the authored light fallback", async () => {
+    const apple = await raw(await read("public/icons/apple-touch-icon.png"));
+    assert.equal(apple.info.width, 180);
+    assert.equal(apple.info.height, 180);
+    const expected = await raw(Buffer.from(stripped), 180);
+    assert.deepEqual(apple.data, expected.data);
+    for (let i = 3; i < apple.data.length; i += 4) assert.equal(apple.data[i], 255);
+  });
+  await check("the transparent matrix is the solid dark-rendition mark", async () => {
+    const laser = rgba(c.markDark);
+    for (const size of ANY_SIZES) {
+      const image = await raw(await read(`public/icons/icon-${size}.png`));
+      let solid = 0;
+      for (let i = 0; i < image.data.length; i += 4) {
+        if (image.data[i + 3] !== 255) continue;
+        assert(channelGap(image.data.subarray(i, i + 4), laser) <= 3);
+        solid++;
       }
-      // The transparent `any` matrix carries the FULL Laser stroke around the
-      // charcoal fill: both colours present as solid opaque pixels.
-      const any = await raw(await read("public/icons/icon-512.png"));
-      const mark = rgba(c.mark);
-      const stroke = rgba(c.stroke);
-      let strokePx = 0,
-        markPx = 0;
-      for (let i = 0; i < any.data.length; i += 4) {
-        const p = [...any.data.subarray(i, i + 4)];
-        if (p[3] !== 255) continue;
-        if (channelGap(p, stroke) <= 3) strokePx++;
-        else if (channelGap(p, mark) <= 3) markPx++;
-      }
-      assert(strokePx > 512 * 4 && markPx > 512 * 4);
-    },
-  );
+      assert(solid > size);
+    }
+  });
   await check(
     "transparent export dimensions, antialiasing and unclipped borders",
     async () => {

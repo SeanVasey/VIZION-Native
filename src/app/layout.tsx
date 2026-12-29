@@ -26,7 +26,7 @@ const DESCRIPTION =
 // green.
 //
 //   OG_TILE      1200×1200, Void mark on a Laser plate — the house colorway,
-//                as on the favicons. Installed tiles use the outlined mark.
+//                as on the favicons. Installed tiles use a charcoal mark.
 //                This is `og:image`, and it is SQUARE on
 //                purpose: every consumer of og:image except X crops toward a
 //                square. iOS Safari's Share Sheet takes the centre 640×640,
@@ -84,11 +84,10 @@ export const metadata: Metadata = {
    *
    * Production keeps ONE unconditional Apple touch PNG. WebKit documents that
    * an explicit apple-touch-icon takes precedence over manifest icons on iOS.
-   * It is not a fallback to the SVG below. The tile (ADR-0017, Amendment 7)
-   * is a flat Laser plate with a charcoal (--onyx) mark painted over a
-   * stroke shaded TILE_STROKE_SHADE toward Void — a ring meant to stay with
-   * the mark when iOS swaps the plate for its own dark one. That Dark result
-   * is an expectation from earlier screenshots, not a recorded device pass.
+   * It is not a fallback to the SVG below. The tile (ADR-0017, Amendment 8)
+   * is a flat Laser plate with a solid charcoal (--onyx) mark. iOS swaps only
+   * the plate in Dark, so a web clip's mark is faint there; the native app
+   * carries a separate Dark icon.
    *
    * The adaptive SVG is offered to SVG-aware icon consumers. Its order here
    * or in the manifest does not prove iPhone selection, and its CSS rendering

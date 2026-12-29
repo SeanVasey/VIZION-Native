@@ -6,6 +6,16 @@ All notable changes to VIZION are documented here. The format follows
 
 ## [Unreleased]
 
+### Solid icons only
+
+- **Every icon now uses one of two solid versions:** charcoal on Laser in Light,
+  Laser on dark in Dark. The outline is gone from the website's icons.
+- **The website's Home Screen shortcut is faint in Dark.** iOS lets a web
+  shortcut supply only one picture. The iPhone app has both and isn't affected.
+  Shortcuts already on a Home Screen keep their old icon until re-added.
+- **iPhone app build 5** fixes a blank placeholder grid shown in place of the
+  Dark icon.
+
 ### Mistral 5 Flash and Mistral 5 Nano
 
 - **Two more Mistral models**, listed under Mistral Large 4, which stays. That

@@ -14,7 +14,7 @@ test("SVG presentation fallback remains lime without its stylesheet", async ({
   }
 });
 
-test("SVG CSS overrides the presentation fallback without changing the mark", async ({
+test("SVG CSS swaps the plate and the mark between the two solid renditions", async ({
   page,
   browserName,
 }, info) => {

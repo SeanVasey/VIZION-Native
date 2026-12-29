@@ -4283,3 +4283,16 @@ test:e2e` hard-fails in global-setup until
   `effort` from the new model's card, never by copying the sibling's row.
 - **A cheap new model is a routing change.** At the listed prices both would have
   led Budget the moment they were added. Decide `autoExcluded` in the same edit.
+
+## 2026-12-29 — iPhone Dark icon placeholder, and one artwork
+
+- **A blank grid icon is iOS's placeholder, not the artwork.** The owner called
+  it a wireframe, and the outlined web icon was the wrong suspect. Ask for a
+  screenshot before theorising about a visual report.
+- **Raise `CURRENT_PROJECT_VERSION` for every device install.** Reinstalling
+  0.3.0 build 4 over itself on iOS 27.4 beta left Dark as a placeholder while
+  Light was fine. The same assets as build 5 fixed it, confirmed by the owner.
+- `devicectl device info appIcon` renders an installed app's icon from the
+  phone without capturing the screen, but only in the current appearance.
+- A web clip cannot carry both renditions: iOS 27.0 darkens the light one, from
+  a PNG or an adaptive SVG. Only the native asset catalog has a Dark slot.

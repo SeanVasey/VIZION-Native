@@ -66,7 +66,7 @@ async function main() {
     // once, at Add-to-Home-Screen time, over the network. It stays off now that
     // the layout links it directly at /icons/, for the same reason: the tile is
     // captured at install, never on a cold offline launch. (There is one tile,
-    // `icons/apple-touch-icon.png` — the outlined colorway, ADR-0017; the
+    // `icons/apple-touch-icon.png`, ADR-0017; the
     // light/dark pair this comment used to name was deleted with the media
     // pair, ADR-0015.) PERF-005's disposition listed it as offline-needed; that
     // clause was a mistaken carry-over.

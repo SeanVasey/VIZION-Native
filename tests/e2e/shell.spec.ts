@@ -70,7 +70,7 @@ test.describe("VIZION shell + auth gate", () => {
     }
   });
 
-  test("the icon head pins ONE home-screen tile, unconditionally — the stroked one", async ({
+  test("the icon head pins ONE home-screen tile, unconditionally", async ({
     page,
     request,
   }) => {
@@ -84,10 +84,8 @@ test.describe("VIZION shell + auth gate", () => {
     //      (measured — docs/runbooks/ios-verification.md). Three arrangements
     //      that tried to make the tile FOLLOW the appearance — a complementary
     //      `media` pair, that pair reordered, and a JS matcher — all shipped an
-    //      invisible mark, and one link is what stays (ADR-0015). What ADR-0017
-    //      changed is the ARTWORK behind the link: the mark carries a stroke of
-    //      its own, so the tile no longer has to be the dark colorway. (How iOS
-    //      treats the current tile is not device-verified — Amendment 7.)
+    //      invisible mark, and one link is what stays (ADR-0015). The
+    //      artwork behind it is ADR-0017 Amendment 8's.
     //   2. NO `media` on it. iOS does not evaluate `media` on icons (it does on
     //      apple-touch-startup-image, which is why the splash links resolve per
     //      device). A query here would imply a selection that never happens.
@@ -161,7 +159,7 @@ test.describe("VIZION shell + auth gate", () => {
     }
   });
 
-  test("the app icon's plate follows the appearance; the stroked mark does not", async ({
+  test("the app icon swaps between the two solid renditions with the appearance", async ({
     page,
     browserName,
   }) => {
@@ -176,15 +174,10 @@ test.describe("VIZION shell + auth gate", () => {
       "WebKit does not apply prefers-color-scheme to <img>-embedded SVG; see ios-verification.md",
     );
 
-    // The requirement, stated as pixels (ADR-0017 Amendment 7): the PLATE
-    // follows the appearance — Laser in light, Void in dark — while the MARK
-    // is the same drawing in both: a charcoal fill over a stroke that IS the
-    // Laser token. So in light the stroke is the plate's own colour and none
-    // of its pixels can be told from the plate; in dark the very same stroke
-    // is a Laser outline around the mark. This is the SVG-aware consumers'
-    // rendition of the installed tile; it does not reach the iPhone Home
-    // Screen while the Apple link exists (runbook), and the PNG that does
-    // carries a shaded stroke instead (icon-alpha.test.ts).
+    // The requirement, stated as pixels (ADR-0017 Amendment 8): charcoal on
+    // Laser in light, Laser on Void in dark, and no outline in either. This is
+    // the SVG-aware consumers' icon; it does not reach the iPhone Home Screen
+    // while the Apple link exists (runbook).
     //
     // RENDERED, not read: asserting the media query is in the markup would pass
     // on an SVG whose rule never applies (a fill attribute shadowing the class,
@@ -200,7 +193,7 @@ test.describe("VIZION shell + auth gate", () => {
       // (8,8) is plate; (200,151) sits inside the mark's vertical bar at this
       // 400px render. The row y=151, from the left edge to the bar, crosses
       // the chevron's left arm, the ring and the bar's own edge — so it holds
-      // plate, fill, and the stroke on the outside of each.
+      // the plate, the mark, and any outline there might be.
       return page.evaluate(async (dataUri: string) => {
         const img = new Image();
         img.src = dataUri;
@@ -254,31 +247,17 @@ test.describe("VIZION shell + auth gate", () => {
       luma(light.plate) - 100,
     );
 
-    // Dark: the plate is Void (the swap applied), the mark is the SAME fill —
-    // and the stroke shows: Laser pixels on a row whose plate is now dark.
+    // Dark: the plate is Void and the mark is Laser.
     expect(luma(dark.plate), "the dark plate must be dark").toBeLessThan(40);
-    expect(dark.mark, "the mark's fill must not move with the appearance").toEqual(
-      light.mark,
-    );
-    expect(dark.plate, "the plate must move with the appearance").not.toEqual(
-      light.plate,
-    );
-    const strokeXs = dark.row.flatMap((p, x) => (off(p, C.stroke) <= 4 ? [x] : []));
-    expect(
-      strokeXs.length,
-      "dark: the Laser stroke is a visible outline around the mark",
-    ).toBeGreaterThan(8);
+    near(dark.mark, C.markDark, 4, "dark mark");
+    greenLed(dark.mark, "dark mark");
 
-    // …and those very pixels are the plate's own colour in light: the stroke
-    // is there, and cannot be seen.
-    for (const x of strokeXs) {
-      near(
-        light.row[x]!,
-        C.plate,
-        4,
-        `light: the stroke pixel at x=${x} is plate-coloured`,
-      );
-    }
+    // No outline: where the mark is solid in one rendition it is solid in the
+    // other, so Laser never appears in dark beside a charcoal fill.
+    const solid = light.row.flatMap((p, x) => (off(p, C.mark) <= 4 ? [x] : []));
+    expect(solid.length, "the row crosses the mark").toBeGreaterThan(8);
+    for (const x of solid) near(dark.row[x]!, C.markDark, 4, `dark mark at x=${x}`);
+    expect(dark.row.filter((p) => off(p, C.mark) <= 4)).toHaveLength(0);
   });
 
   test("the home-screen tile does NOT move with the appearance", async ({ page }) => {
@@ -287,8 +266,7 @@ test.describe("VIZION shell + auth gate", () => {
     // that: iOS freezes the tile at "Add to Home Screen" and auto-darkens the
     // frozen copy under dark appearance, so matching could only ever choose
     // WHICH capture a user got, never avoid the darkening. Invariance is the
-    // fix — one tile (ADR-0015), whose mark now carries its own stroke rather
-    // than relying on the plate (ADR-0017; Amendment 7 is not device-verified).
+    // fix — one tile (ADR-0015).
     //
     // Checked WITHOUT a reload: an appearance change while the page is open must
     // not move the tile, because whatever is in the head is what the next capture

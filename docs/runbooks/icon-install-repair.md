@@ -6,39 +6,25 @@ separately. No iPhone result is implied by this document.
 
 ## Current decision
 
-Keep exactly one explicit Apple touch PNG (ADR-0017 Amendment 7, owner
-direction 2026-11-28): a flat Laser plate (`installedColorway().plate`), the
-canonical symbol filled with charcoal (the dark theme's `--onyx`,
-`installedColorway().mark`, ≈11.5:1 on the plate), and under that fill a stroke
-in Laser shaded `TILE_STROKE_SHADE` (0.25) toward Void
-(`installedColorway().tileStroke`). All of it is derived from `tokens.css` by
-`scripts/generate-icons.mjs`.
+Keep exactly one explicit Apple touch PNG (ADR-0017 Amendment 8, owner
+direction 2026-12-29): a flat Laser plate (`installedColorway().plate`) and the
+canonical symbol in solid charcoal (`installedColorway().mark`, ≈11.5:1). No
+stroke, outline or halo, on this or any other icon. Everything is derived from
+`tokens.css` by `scripts/generate-icons.mjs`.
 
-The owner's model is a stroke in the plate's own colour: invisible in Light, a
-Laser outline around the dark mark once the plate is dark. The adaptive SVG
-and the transparent `any` matrix carry exactly that (`installedColorway().stroke`
-is the Laser token). The opaque PNG cannot. A PNG is flat pixels, so a stroke
-identical to the plate is not in the file at all; that literal tile is the
-flat Laser plate with a flat dark mark whose Dark appearance the owner
-photographed (ADR-0017 Amendment 3): plate swapped, dark mark kept and
-invisible. The shade exists so the ring is pixels of its own.
+iOS derives a web clip's Dark appearance from this one image by swapping the
+plate and keeping the mark. With a charcoal mark the result is close to
+invisible. Measured 2026-12-29 in the iOS 27.0 simulator, added while Dark was
+on:
 
-iOS derives Dark appearance from this PNG by segmenting a foreground from the
-plate and keeping it. Owner screenshots 2026-08-11 (flat Void mark: plate
-swapped, mark kept), 2026-09-05 morning (Laser-filled outlined mark on a
-Laser plate: no swap, tile only dimmed) and 2026-09-05 later (mark shaded
-0.25–0.35 darker than the plate: plate swapped, mark kept) are the recorded
-basis for "iOS keeps the mark pixels whose colour is distinct from the plate".
-They are reports about those tiles on that build.
+| Offered to iOS                           | Dark tile                       |
+| ---------------------------------------- | ------------------------------- |
+| Solid PNG (ships now)                    | charcoal mark on black, faint   |
+| Outlined PNG (Amendment 7, retired)      | dark mark, darker-green outline |
+| Adaptive SVG alone, through the manifest | same as the solid PNG           |
 
-No device pass exists for the current tile. It is an expectation, not a
-result, that iOS keeps a 0.25-shaded ring 30 glyph units wide (about 4 px on
-the 180 px tile) lying directly against the plate; the screenshots above show
-a whole shaded fill being kept, not a thin ring. The authored cost is known:
-in Light the ring is a faint darker-green halo rather than nothing, and in Dark
-a kept ring is the shaded green, not full Laser, around a charcoal fill that
-does not itself stand out from a near-black plate. `TILE_STROKE_SHADE` is one
-exported constant so it can be retuned after the device pass below.
+So no web source gives both renditions. The native app does, through its own
+Light and Dark assets. This is a simulator result, not a device one.
 
 Do not replace the tile with a permanently dark one. Preserve the master path,
 transform, fill rule, transparent foreground exports and Android maskable safe
@@ -162,11 +148,11 @@ installation. Do not remove security to make it pass.
 
 Three separately named installations:
 
-| Test     | Offered source                                                      | Distinguishing observation                                     |
-| -------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| A PNG    | Explicit unchanged outlined Apple PNG; manifest offers the same PNG | Whether OS treatment keeps the approved symbol readable        |
-| B SVG    | One manifest SVG, no Apple link or alternative manifest icon        | Lower-left square is light CSS; lower-right circle is dark CSS |
-| C SOURCE | Apple PNG and manifest SVG                                          | Top rectangle is PNG; top circle is SVG                        |
+| Test     | Offered source                                               | Distinguishing observation                                     |
+| -------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| A PNG    | Explicit unchanged Apple PNG; manifest offers the same PNG   | Whether OS treatment keeps the approved symbol readable        |
+| B SVG    | One manifest SVG, no Apple link or alternative manifest icon | Lower-left square is light CSS; lower-right circle is dark CSS |
+| C SOURCE | Apple PNG and manifest SVG                                   | Top rectangle is PNG; top circle is SVG                        |
 
 Markers are diagnostic sibling elements, not master-logo edits. The harness
 records base SHA, working-tree version, hashes and expected source. The
@@ -185,14 +171,10 @@ For each candidate, first install under Light and observe Light and Dark.
 Then make a separate dark-installed test instance and observe Dark and Light.
 Record immediate and later observations without inventing a required waiting
 interval. Include the SVG branch/source markers when present. The pass
-requires the same geometry; in Light, the Laser plate with the charcoal mark
-on it (a faint darker-green ring around the mark is the authored stroke, not a
-defect); and on the observed dark plate a visibly kept ring outlining the
-mark — not a dimmed tile, not a frozen wrong background, and not a dark plate
-on which the mark has been lost. Record the ring's observed colour: the
-charcoal fill is not expected to stand out from a near-black plate, so the
-ring is the whole Dark result. A lost mark is a recorded failure of this
-artwork's shade, not grounds for a second link, a `media` query or a matcher.
+requires the same geometry; in Light, the Laser plate with the solid charcoal mark
+on it. In Dark, record what the OS shows: a faint charcoal mark is the known
+cost of this artwork, not grounds for a second link, a `media` query or a
+matcher.
 Do not promise exact colors produced by the OS or behavior on untested builds.
 
 Keep production installed while testing. Before a production removal/re-add,

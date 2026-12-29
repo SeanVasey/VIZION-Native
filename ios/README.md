@@ -124,6 +124,14 @@ and keyboard changes, the slider at both edges, attaching media, an enhancement,
 saving and reopening a library version, sharing, and offline Quick Draft.
 Keep a distinction between test fixture results and real provider calls.
 
+## Local build 5 verification
+
+On December 29, 2026 build 5 was installed over build 4 on the paired iPhone 18
+Pro Max (iOS 27.4 beta). The assets are unchanged. Reinstalling build 4 over
+itself had left the Dark icon as a blank placeholder; the new build number
+cleared it, and the owner confirmed Light and Dark. Raise
+`CURRENT_PROJECT_VERSION` before each device install.
+
 ## Local build 4 verification
 
 On December 23, 2026 the paired iPhone 18 Pro Max reported 0.3.0 build 4
