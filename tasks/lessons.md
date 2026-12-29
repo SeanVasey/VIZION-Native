@@ -4247,6 +4247,35 @@ test:e2e` hard-fails in global-setup until
 - **The usage ledger is evidence.** An aggregate over `usage_events` shows which
   models have really answered in production, which no unit test can.
 
+## 2026-12-23 — VIZION iPhone target
+
+- A browser session and the installed app use separate cookie stores. Keep the
+  PKCE verifier in the web view that made the request. Route the returned code
+  there and let the existing VIZION server handle the exchange.
+- An empty Xcode product name resolved the test host to `.app/`. Set
+  `PRODUCT_NAME = $(TARGET_NAME)` for both the app and tests. A local signing
+  identity alone cannot provision a new bundle ID when Xcode has no account.
+- A WebKit snapshot can capture the last compositor frame even after the DOM
+  changed. Wait for finite animations and two frames before recording results.
+  Open Original before checking Edit prompt. Exercise detached Blob downloads
+  through the native share sheet as well as testing the filenames.
+
+## 2026-12-23 — iPhone sign-in, icons and App Switcher
+
+- A provider login in Auth logs can precede a missing session exchange. Check
+  both steps. Reproduce an empty trailing hash with a single-use fixture code.
+  Keep URL, provider and verifier validation intact and use fixed error copy.
+- Next.js sends the local callback back to localhost. Opening the fixture on
+  127.0.0.1 made that a cross-origin navigation. Use localhost for the studio
+  throughout the test and keep the mock Supabase endpoint on 127.0.0.1.
+- The installed iOS app has separate appearance assets. Render the original
+  unoutlined glyph, leave the Dark background transparent, and check the
+  compiled catalog and installed build number before asking for a phone check.
+  The owner confirmed the Laser mark on the iOS dark background in build 3.
+- A launch mark added in the background scene callback appeared on top of
+  the editor in the App Switcher. The owner chose a normal screen preview,
+  including prompt text. Keep the launch mark out of background callbacks.
+
 ## 2026-12-29 — Mistral 5 Flash and Nano
 
 - **A new model can break its own family's effort words.** Mistral 5 takes

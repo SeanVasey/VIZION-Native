@@ -19,7 +19,7 @@
  *
  * WHAT IT IS NOT. Not a Supabase emulator, and not a place to encode business
  * rules. It implements the narrow slice the authed screens actually touch: the
- * password grant, token refresh, `GET /auth/v1/user`, and enough PostgREST to
+ * password and iPhone PKCE grants, token refresh, `GET /auth/v1/user`, and enough PostgREST to
  * serve reads from `profiles` / `prompts` / `prompt_versions` /
  * `activity_events` / `collections` / `media_assets` / `usage_events`. **It does not implement RLS.** It answers
  * as the owner, so a spec passing here says nothing about row-level security —
@@ -28,6 +28,7 @@
  * mistaken for a passing assertion.
  */
 
+import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
@@ -132,6 +133,8 @@ function seed() {
 }
 
 let tables = seed();
+const phoneCallback = "ai.vasey.vizion://auth/callback";
+const pkceChallenges = new Map();
 
 /**
  * Every piece of mutable state this process owns, back to first-run condition.
@@ -166,6 +169,7 @@ let insertSeq = 0;
 
 function resetState() {
   tables = seed();
+  pkceChallenges.clear();
   unhandled.length = 0;
   insertSeq = 0;
 }
@@ -364,9 +368,40 @@ async function handleRequest(req, res) {
   }
 
   // --- auth ---------------------------------------------------------------
+  // Simulate consent locally. Only the iPhone callback is supported, and the
+  // verifier must come back through the real web session's code exchange.
+  if (pathname === "/auth/v1/authorize" && req.method === "GET") {
+    const challenge = searchParams.get("code_challenge");
+    if (
+      searchParams.size !== 4 ||
+      !["google", "github"].includes(searchParams.get("provider")) ||
+      searchParams.get("redirect_to") !== phoneCallback ||
+      searchParams.get("code_challenge_method")?.toLowerCase() !== "s256" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(challenge ?? "")
+    ) {
+      return send(res, 400, { error: "invalid_request" });
+    }
+    const code = randomUUID();
+    pkceChallenges.set(code, challenge);
+    return send(res, 302, undefined, { location: `${phoneCallback}?code=${code}#` });
+  }
   if (pathname === "/auth/v1/token") {
     const grant = searchParams.get("grant_type");
     const body = await readBody(req);
+    if (grant === "pkce" && req.method === "POST") {
+      const challenge = pkceChallenges.get(body?.auth_code);
+      pkceChallenges.delete(body?.auth_code);
+      const verifier = body?.code_verifier;
+      if (
+        !challenge ||
+        typeof verifier !== "string" ||
+        !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) ||
+        createHash("sha256").update(verifier).digest("base64url") !== challenge
+      ) {
+        return send(res, 400, { error: "invalid_grant" });
+      }
+      return send(res, 200, sessionPayload());
+    }
     if (grant === "password") {
       if (body.email !== E2E_USER.email || body.password !== E2E_USER.password) {
         return send(res, 400, {

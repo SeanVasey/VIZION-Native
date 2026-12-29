@@ -59,6 +59,47 @@ const json = async (path: string, init?: RequestInit) => {
   return { status: res.status, body: await res.json() };
 };
 
+it("issues a one-use PKCE code only for the iPhone callback and checks its verifier", async () => {
+  // RFC 7636 Appendix B, independent of the stub's challenge calculation.
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const callback = "ai.vasey.vizion://auth/callback";
+  const authorize = (redirect = callback) => {
+    const query = new URLSearchParams({
+      provider: "google",
+      redirect_to: redirect,
+      code_challenge_method: "s256",
+      code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    });
+    return fetch(`${base}/auth/v1/authorize?${query}`, { redirect: "manual" });
+  };
+  const issue = async () => {
+    const response = await authorize();
+    expect(response.status).toBe(302);
+    const location = response.headers.get("location") ?? "";
+    const code = new URL(location).searchParams.get("code");
+    expect(code).toBeTruthy();
+    expect(location).toBe(`${callback}?code=${code}#`);
+    return code;
+  };
+  const exchange = (code: string | null, value = verifier) =>
+    json("/auth/v1/token?grant_type=pkce", {
+      method: "POST",
+      body: JSON.stringify({ auth_code: code, code_verifier: value }),
+    });
+
+  expect((await authorize(callback + "/untrusted")).status).toBe(400);
+  const code = await issue();
+  expect(await exchange(code)).toMatchObject({
+    status: 200,
+    body: { user: { email: "e2e@vasey.test" } },
+  });
+  expect((await exchange(code)).status).toBe(400);
+  expect((await exchange(await issue(), verifier + "x")).status).toBe(400);
+  const pending = await issue();
+  await control.resetStubState();
+  expect((await exchange(pending)).status).toBe(400);
+});
+
 describe("stub Supabase reset", () => {
   it("clears the unhandled-route list, not just the tables", async () => {
     // The exact poisoning a reused stub used to carry into the next run.

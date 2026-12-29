@@ -1,9 +1,10 @@
-// VIZION PWA icon + splash generator.
+// VIZION icon + splash generator.
 //
 // Renders the full brand asset matrix (the transparent `any` icons, the
 // maskable tiles, the apple-touch tile, the scalable icon, the raster favicons
 // and favicon.ico, and the iOS splash screens) from ONE master SVG using sharp.
-// Run with: node scripts/generate-icons.mjs
+// Web: node scripts/generate-icons.mjs
+// Native iPhone only: node scripts/generate-icons.mjs --ios-only
 //
 // SOURCE OF TRUTH — public/brand/vizion-glyph.svg
 // ----------------------------------------------
@@ -96,7 +97,7 @@
 //     likewise untouched (Laser mark on a Void plate).
 //   • public/brand/ is never written to. This script only reads from it.
 //
-// EVERY OUTPUT LANDS UNDER public/. There are no `src/app/` convention icons
+// All web outputs land under public/. There are no `src/app/` convention icons
 // (icon0.svg / icon1.png / apple-icon.png) any more. The reason is Next's
 // all-or-nothing merge, not the `media` attribute the head once needed: the
 // convention links are folded in only `if (!resolvedMetadata.icons)`
@@ -135,9 +136,8 @@ const TOKENS = path.join(repoRoot, "src", "styles", "tokens.css");
  * disconnection with a shorter fuse: it would agree with `tokens.css` exactly
  * until the day someone retunes one and not the other.
  *
- * So the generator derives. Retune `--laser`, re-run `npm run generate:icons`,
- * and every derivative follows by construction — the icons cannot disagree
- * with the design system about what the brand green is.
+ * So the generator derives. Retune `--laser` and regenerate both the web and
+ * native assets to pick up the brand green from the design system.
  *
  * `token()` reads the DARK-block values (the first match in the file), which
  * is the whole palette this pipeline needs: an app icon has no theme, it has
@@ -671,7 +671,56 @@ export function assertAnyEntriesMatchMatrix(entries, sizes, iconsDir) {
 
 // ---------------------------------------------------------------------------
 
+/** Native Home Screen. Light is opaque. For Dark, leave all negative
+ *  space transparent so iOS supplies its own background and mask. */
+async function generateIOSAssets() {
+  const catalog = path.join(repoRoot, "ios", "VIZION", "Assets.xcassets");
+  const icon = path.join(catalog, "AppIcon.appiconset");
+  const mark = path.join(catalog, "LaunchMark.imageset");
+  const background = path.join(catalog, "LaunchBackground.colorset");
+  for (const dir of [icon, mark, background]) await fs.mkdir(dir, { recursive: true });
+
+  const light = plateSVG({ plate: LASER, glyph: CHARCOAL }, FRAC_STANDARD);
+  const laserMark =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" height="${CANVAS}">` +
+    glyphGroup(CANVAS, CANVAS, FRAC_STANDARD, LASER, 0.0156) +
+    `</svg>`;
+
+  // A stroke, even when painted under the fill, closes the narrow gaps.
+  for (const svg of [light, laserMark]) {
+    if (
+      /\bstroke\b/.test(svg) ||
+      svg.match(/<path\b/g)?.length !== 1 ||
+      !svg.includes(`d="${GLYPH_D}"`) ||
+      !svg.includes('fill-rule="evenodd"')
+    ) {
+      throw new Error("Native artwork requires one unmodified, stroke-free master path");
+    }
+  }
+  await renderPng(light, CANVAS, CANVAS, path.join(icon, "AppIcon.png"), {
+    flatten: LASER,
+  });
+  await renderPng(laserMark, CANVAS, CANVAS, path.join(icon, "AppIcon-Dark.png"));
+  // Keep the same 128 pt intrinsic size at both iPhone display scales.
+  for (const scale of [2, 3]) {
+    const size = 128 * scale;
+    await renderPng(laserMark, size, size, path.join(mark, `LaunchMark@${scale}x.png`));
+  }
+
+  const [red, green, blue] = hexToRgb(VOID).map((v) => (v / 255).toFixed(6));
+  const color = { "color-space": "srgb", components: { red, green, blue, alpha: "1" } };
+  const contents = {
+    colors: [{ idiom: "universal", color }],
+    info: { author: "xcode", version: 1 },
+  };
+  const file = path.join(background, "Contents.json");
+  await fs.writeFile(file, JSON.stringify(contents, null, 2) + "\n");
+  logWrite(file);
+}
+
 async function main() {
+  if (process.argv.includes("--ios-only")) return generateIOSAssets();
+
   await Promise.all(
     [ICONS_DIR, SPLASH_DIR].map((dir) => fs.mkdir(dir, { recursive: true })),
   );

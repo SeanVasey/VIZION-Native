@@ -193,6 +193,37 @@ describe("the installed colorway — Laser plate, charcoal mark, a stroke under 
   });
 });
 
+it("keeps the iPhone mark solid Laser on transparent Dark, charcoal on Laser in Light", async () => {
+  const catalog = join(ROOT, "ios", "VIZION", "Assets.xcassets", "AppIcon.appiconset");
+  const light = await raw(join(catalog, "AppIcon.png"));
+  const dark = await raw(join(catalog, "AppIcon-Dark.png"));
+  expect(light.meta).toMatchObject({ width: 1024, height: 1024, hasAlpha: false });
+  expect(dark.meta).toMatchObject({ width: 1024, height: 1024, hasAlpha: true });
+  const laser = parseInt(token("laser").slice(1), 16);
+  const charcoal = parseInt(token("onyx").slice(1), 16);
+  let filled = 0;
+  let clear = 0;
+  let mismatches = 0;
+  for (let i = 0; i < dark.data.length; i += 4) {
+    const alpha = dark.data[i + 3];
+    if (alpha === 0) {
+      clear++;
+      if (light.data.readUIntBE(i, 3) !== laser) mismatches++;
+    } else if (alpha === 255) {
+      filled++;
+      if (
+        dark.data.readUIntBE(i, 3) !== laser ||
+        light.data.readUIntBE(i, 3) !== charcoal
+      )
+        mismatches++;
+    }
+    // Partial coverage at the vector edge is anti-aliasing.
+  }
+  expect(mismatches).toBe(0);
+  expect(filled).toBeGreaterThan(100_000);
+  expect(clear).toBeGreaterThan(900_000);
+});
+
 type Sample = {
   rgb: string;
   luma: number;
