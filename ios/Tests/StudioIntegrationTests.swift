@@ -157,6 +157,29 @@ struct StudioIntegrationTests {
                 """)
         }
 
+        // The roster comes from the web build, so check it in the app's own view.
+        let trigger = """
+            [...document.querySelectorAll('button[aria-haspopup="dialog"]')]
+                .find(b => b.textContent.startsWith('Target model'))
+            """
+        let mistral = """
+            [...document.querySelectorAll('[role="dialog"] [role="radiogroup"] section')]
+                .find(s => s.querySelector('p')?.textContent === 'Mistral')
+            """
+        for model in ["Mistral 5 Flash", "Mistral 5 Nano"] {
+            _ = try await web.evaluateJavaScript("\(trigger).click()")
+            try await wait(web, """
+                JSON.stringify([...(\(mistral)?.querySelectorAll('[role="radio"]') ?? [])].map(r => r.textContent)) ===
+                  '["Mistral Large 4","Mistral 5 Flash","Mistral 5 Nano"]'
+                """)
+            _ = try await web.evaluateJavaScript("\(mistral).scrollIntoView({block: 'center'})")
+            try await snapshot(web, "Model picker before \(model)")
+            _ = try await web.evaluateJavaScript("""
+                [...\(mistral).querySelectorAll('[role="radio"]')].find(r => r.textContent === '\(model)').click()
+                """)
+            try await wait(web, "!document.querySelector('[role=\"dialog\"]') && \(trigger)?.textContent.includes('\(model)')")
+        }
+
         let inserted = await studio.insertDraft("Write a launch email. Keep it short.")
         #expect(inserted == nil)
         try await wait(web, "!document.querySelector('[data-composer-rail] button').disabled")
